@@ -9,6 +9,7 @@ import {
 } from '@app/postgres-db/schemas/tenant.schema';
 import { Dashboard, dashboards } from '@app/postgres-db/schemas';
 import { dashboardsToTenants } from '@app/postgres-db/schemas/dashboard-to-tenant.schema';
+import { groupingElements } from '@app/postgres-db/schemas/dashboard.grouping-element.schema';
 
 export type FlatTenantData = {
   dashboard: Dashboard;
@@ -58,6 +59,39 @@ export class TenantRepo {
     const result = await dbActor.insert(tenants).values(row).returning();
 
     return result.length > 0 ? result[0] : null;
+  }
+
+  async createDefaultDashboard(
+    tenant: Tenant,
+    transaction: DbType,
+  ): Promise<void> {
+    const [dashboard] = await transaction
+      .insert(dashboards)
+      .values({
+        name: 'Startseite',
+        url: 'startseite',
+        type: 'Allgemein',
+        visibility: 'public',
+        readRoles: [],
+        writeRoles: [],
+        allowShare: false,
+        allowDataExport: false,
+      })
+      .returning();
+
+    await transaction.insert(dashboardsToTenants).values({
+      dashboardId: dashboard.id,
+      tenantId: tenant.id,
+    });
+
+    await transaction.insert(groupingElements).values({
+      name: dashboard.name,
+      url: dashboard.url,
+      isDashboard: true,
+      position: 0,
+      gradient: false,
+      tenantAbbreviation: tenant.abbreviation,
+    });
   }
 
   async delete(id: string, transaction?: DbType): Promise<Tenant> {

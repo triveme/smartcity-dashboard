@@ -57,6 +57,7 @@ export class TenantService {
       await this.createCorporateInfo(result, tx, row, 'Light');
       await this.createCorporateInfo(result, tx, row, 'Dark');
       await this.createGeneralSettings(tx, row);
+      await this.tenantRepo.createDefaultDashboard(result, tx);
 
       return result;
     });

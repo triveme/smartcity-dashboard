@@ -67,6 +67,7 @@ export async function getTenantExists(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/tenants/exists/${tenantAbbreviation}`,
       {
         headers: undefined,
+        cache: 'no-store',
       },
     );
     return await response.json();
@@ -78,21 +79,42 @@ export async function getTenantExists(
 
 export async function getDashboardUrlByTenantAbbreviation(
   tenantAbbreviation: string,
-): Promise<string> {
+): Promise<string | null> {
   try {
+    const cookieStore = await cookies();
+    const accessToken = cookieStore.get('access_token')?.value;
     const response = await fetch(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/dashboards/tenant/url/${tenantAbbreviation}`,
       {
-        headers: undefined,
+        headers: accessToken
+          ? { Authorization: `Bearer ${accessToken}` }
+          : undefined,
+        cache: 'no-store',
       },
     );
-    const urls = await response.json(); // Assuming the response is JSON encoded
 
-    if (urls.length > 0) {
-      return urls[0]; // Return the first URL from the array
-    } else {
-      return '/not-found';
+    if (response.status === 404) {
+      return null;
     }
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch dashboard URL: ${response.status}`);
+    }
+
+    const urls = await response.json();
+    if (!Array.isArray(urls)) {
+      throw new Error('Invalid dashboard URL response');
+    }
+
+    if (urls.length === 0) {
+      return null;
+    }
+
+    if (typeof urls[0] !== 'string' || !urls[0].trim()) {
+      throw new Error('Invalid dashboard URL');
+    }
+
+    return urls[0].replace(/^\/+/, '');
   } catch (err) {
     console.error(err);
     throw err;

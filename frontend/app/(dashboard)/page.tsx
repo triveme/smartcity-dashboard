@@ -33,7 +33,7 @@ export default async function DashboardPageGeneral(): Promise<ReactElement> {
 
     const url = await getDashboardUrlByTenantAbbreviation(primaryMandator);
 
-    redirect(`${primaryMandator}/${url}`);
+    redirect(url ? `/${primaryMandator}/${url}` : `/${primaryMandator}`);
   }
 
   // Redirect to tenant if there aren't logged in users and tenant exists

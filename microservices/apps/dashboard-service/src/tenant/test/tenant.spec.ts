@@ -68,6 +68,54 @@ describe('DashboardServiceControllers (e2e)', () => {
       const corporateInfosByTenant =
         await getCorporateInfosByTenantAbbreviation(db, tenant.abbreviation);
       expect(corporateInfosByTenant).toHaveLength(2);
+
+      const dashboardUrls = await request(app.getHttpServer())
+        .get(`/dashboards/tenant/url/${tenant.abbreviation}`)
+        .expect(200);
+      expect(dashboardUrls.body).toEqual(['startseite']);
+
+      const dashboard = await request(app.getHttpServer())
+        .get(`/dashboards/url/startseite?abbreviation=${tenant.abbreviation}`)
+        .expect(200);
+      expect(dashboard.body).toMatchObject({
+        name: 'Startseite',
+        url: 'startseite',
+        type: 'Allgemein',
+        visibility: 'public',
+        panels: [],
+      });
+    });
+
+    it('keeps start pages scoped to their newly created tenants', async () => {
+      const tenantAbbreviations = ['first-tenant', 'second-tenant'];
+      const dashboardIds: string[] = [];
+
+      for (const abbreviation of tenantAbbreviations) {
+        await request(app.getHttpServer())
+          .post('/tenants')
+          .send(getTenant(abbreviation))
+          .expect(201);
+
+        const dashboard = await request(app.getHttpServer())
+          .get(`/dashboards/url/startseite?abbreviation=${abbreviation}`)
+          .expect(200);
+        dashboardIds.push(dashboard.body.id);
+      }
+
+      expect(dashboardIds[0]).not.toEqual(dashboardIds[1]);
+    });
+
+    it('returns a missing-dashboard response for an existing empty tenant', async () => {
+      const tenant = await createTenantByObject(db, getTenant());
+
+      const tenantExists = await request(app.getHttpServer())
+        .get(`/tenants/exists/${tenant.abbreviation}`)
+        .expect(200);
+      expect(tenantExists.body).toBe(true);
+
+      await request(app.getHttpServer())
+        .get(`/dashboards/tenant/url/${tenant.abbreviation}`)
+        .expect(404);
     });
 
     // getAll

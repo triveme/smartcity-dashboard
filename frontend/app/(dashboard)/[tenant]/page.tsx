@@ -7,6 +7,7 @@ import {
   getTenantExists,
 } from '@/app/actions';
 import { CorporateInfo } from '@/types';
+import TenantEmptyState from '@/components/TenantEmptyState';
 
 export default async function Page(props: {
   params: Promise<{ tenant: string }>;
@@ -29,6 +30,13 @@ export default async function Page(props: {
       const redirectUrl = await getDashboardUrlByTenantAbbreviation(
         params.tenant,
       );
+      if (!redirectUrl) {
+        return (
+          <div className="min-h-screen p-4" style={dashboardStyle}>
+            <TenantEmptyState tenant={params.tenant} />
+          </div>
+        );
+      }
       console.log(`redirecting to /${params.tenant}/${redirectUrl}`);
       redirect(`/${params.tenant}/${redirectUrl}`);
     } else {
