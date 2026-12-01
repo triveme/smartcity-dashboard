@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
+import { readFile } from 'node:fs/promises';
 import { config } from 'dotenv';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -12,13 +13,21 @@ const user = process.env.POSTGRES_USER;
 const password = process.env.POSTGRES_PASSWORD;
 const rejectSelfSigned =
   process.env.POSTGRES_REJECT_UNAUTHORIZED === 'false' ? false : true;
-const database =
-  process.env.NODE_ENV !== 'test'
-    ? process.env.POSTGRES_DB
-    : process.env.POSTGRES_DB_TEST;
+const databaseVariable =
+  process.env.NODE_ENV === 'test' ? 'POSTGRES_DB_TEST' : 'POSTGRES_DB';
+const database = process.env[databaseVariable];
+const missingVariables = [
+  'POSTGRES_HOST',
+  'POSTGRES_PORT',
+  'POSTGRES_USER',
+  'POSTGRES_PASSWORD',
+  databaseVariable,
+].filter((variableName) => !process.env[variableName]);
 
-if (!host || !port || !user || !password || !database) {
-  throw new Error('Missing database environment variable(s)');
+if (missingVariables.length > 0) {
+  throw new Error(
+    `Missing database environment variable(s): ${missingVariables.join(', ')}`,
+  );
 }
 
 console.log(
@@ -53,6 +62,15 @@ async function migrateDatabase() {
 
     await migrate(db, { migrationsFolder: './database/migrations/generated' });
     console.log('Database migrated successfully\n');
+
+    if (process.argv.includes('--init')) {
+      const initializationSql = await readFile(
+        new URL('../../init_insert.sql', import.meta.url),
+        'utf8',
+      );
+      await client.query(initializationSql);
+      console.log('Database initialized successfully\n');
+    }
   } catch (error) {
     if (error instanceof Error) {
       console.error('Database migration failed:', error.message);

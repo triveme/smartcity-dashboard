@@ -171,7 +171,7 @@ export class DataService {
     try {
       const apiUrl = await this.getUrl(apiId);
       const effectiveLimit = limit ?? 2147483647;
-      const url = `${apiUrl}/${collection}/${source}/entities?limit=${effectiveLimit}`;
+      const url = `${apiUrl}/${collection}/${source}/entities?limit=${effectiveLimit}&include=all`;
 
       this.logger.debug('getEntities: ', url);
 
@@ -437,7 +437,7 @@ export class DataService {
             allData = allData.concat(fetchedData);
             offset += fetchedData.length;
           } catch (error) {
-            if (error.response && error.response.status === 401) {
+            if (axios.isAxiosError(error) && error.response?.status === 401) {
               const tokenData = await this.getTokenData(
                 auth_data,
                 password,
@@ -519,7 +519,7 @@ export class DataService {
       reducedItem['timestamp'] = item['timestamp'];
 
       for (const attribute of attributes) {
-        if (Object.prototype.hasOwnProperty.call(item, attribute)) {
+        if (item.hasOwnProperty(attribute)) {
           reducedItem[attribute] = item[attribute];
         }
       }
